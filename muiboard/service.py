@@ -246,7 +246,7 @@ class Service:
         return (f"weather={w.get('condition')} {w.get('temp')} night={st.get('night')} "
                 f"forecast={len(st.get('forecast') or [])} heaters={heaters} present={present} music={music} "
                 f"vacuum={st.get('vacuum')} trash={st.get('trash')} cars={st.get('cars')} "
-                f"wallbox={st.get('wallbox')} solar,battery={self.ui.energy()} display={st.get('display')}")
+                f"wallbox={st.get('wallbox')} solar,battery={self.ui.energy()} display={st.get('display')} washer={st.get('washer')}")
 
     async def set_brightness(self, b: int, feedback: bool = False) -> None:
         b = max(1, min(100, b))
