@@ -1,3 +1,5 @@
+import datetime
+
 from muiboard import scene
 from muiboard.gestures import Gesture
 from muiboard.ui import ASK_S, BAR_BACK_S, IDLE_BACK_S, Ui
@@ -514,3 +516,20 @@ def test_battery_tap_shows_its_stats():
     assert u.screen == "house"
     from muiboard import scene as sc
     assert sc.fmt_power(-1500) == "1.5 KW" and sc.fmt_power(420) == "420 W"
+
+
+def test_washer_on_the_house_until_the_bin_comes():
+    from muiboard import scene
+    u = Ui(clock=lambda: datetime.datetime(2026, 5, 4, 12, 0))
+    u.set_home({"zones": []})
+    assert u.washer() is None
+    u.set_states({"washer": {"state": "run", "left": 63}})
+    assert u.washer() == ("run", 63)
+    with_washer = u.frame(0, "12:00", today=datetime.date(2026, 5, 4), now=0.0)
+    u.set_states({"washer": {"state": "off"}})
+    without = u.frame(0, "12:00", today=datetime.date(2026, 5, 4), now=0.0)
+    assert with_washer.tobytes() != without.tobytes()
+    # the bin takes the spot: same picture with or without the washer
+    bin_only = scene.house(trash=True)
+    assert scene.house(trash=True, washer=("run", 63)).tobytes() == bin_only.tobytes()
+    assert scene.house(washer=("done", None)).tobytes() != scene.house().tobytes()

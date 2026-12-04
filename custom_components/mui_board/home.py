@@ -15,7 +15,8 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import floor_registry as fr
 
-from .naming import ZONES, guess_icon, guess_zone, lamp_label, match_robot_room, short_label, trash_kinds
+from .naming import (ZONES, guess_icon, guess_zone, lamp_label, match_robot_room, minutes_left, pick_washer,
+                     short_label, trash_kinds, washer_phase)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -83,6 +84,16 @@ class Energy:
 
 
 @dataclass
+class Washer:
+    state: str | None = None  # its operation state (run, pause, finished ...)
+    remaining: str | None = None  # time left: a duration or the time it ends
+
+    @property
+    def entity_ids(self) -> set[str]:
+        return {e for e in (self.state, self.remaining) if e}
+
+
+@dataclass
 class Display:
     lux: str | None = None  # the room's light sensor: the display dims with it
     quiet: tuple[str, str] | None = None  # (from, until): the display is off
@@ -98,6 +109,7 @@ class Home:
     garage: Garage = field(default_factory=Garage)
     energy: Energy = field(default_factory=Energy)
     display: Display = field(default_factory=Display)
+    washer: Washer = field(default_factory=Washer)
 
     @property
     def entity_ids(self) -> list[str]:
@@ -118,7 +130,7 @@ class Home:
             ids.update(r.media)
         if self.vacuum:
             ids.update(e for e in (self.vacuum.entity, self.vacuum.room_sensor, self.vacuum.map_select) if e)
-        ids |= self.garage.entity_ids | self.energy.entity_ids
+        ids |= self.garage.entity_ids | self.energy.entity_ids | self.washer.entity_ids
         if self.display.lux:
             ids.add(self.display.lux)
         return sorted(ids)
@@ -269,6 +281,16 @@ def build_energy(hass: HomeAssistant, opts: dict | None) -> Energy:
     o = {**default_energy(hass), **(opts or {})}
     return Energy(o["pv"] or None, float(o.get("pv_max") or 15000), o["battery"] or None,
                   o["battery_power"] or None)
+
+
+def default_washer(hass: HomeAssistant) -> dict:
+    """The washing machine's operation state and time left, guessed from the sensor ids."""
+    return pick_washer([e.entity_id for e in _ids(hass, "sensor")])
+
+
+def build_washer(hass: HomeAssistant, opts: dict | None) -> Washer:
+    o = {**default_washer(hass), **(opts or {})}
+    return Washer(o["state"] or None, o["remaining"] or None)
 
 
 def default_trash(hass: HomeAssistant) -> str | None:
@@ -497,6 +519,7 @@ def build_home(hass: HomeAssistant, zones: dict[str, list[str]], weather: str | 
     home = Home(model, rooms, weather, vac)
     home.garage = garage
     home.energy = build_energy(hass, (look or {}).get("energy"))
+    home.washer = build_washer(hass, (look or {}).get("washer"))
     return home
 
 
@@ -601,6 +624,17 @@ def _energy_state(hass: HomeAssistant, e: Energy) -> dict:
             "battery_power": val(e.battery_power)}
 
 
+def _washer_state(hass: HomeAssistant, w: Washer) -> dict | None:
+    if not (w.state or w.remaining):
+        return None
+    st = hass.states.get(w.state) if w.state else None
+    rem = hass.states.get(w.remaining) if w.remaining else None
+    left = minutes_left(rem.state, rem.attributes.get("unit_of_measurement"),
+                        rem.attributes.get("device_class"), None) if rem else None
+    phase = washer_phase(st.state if st else None, left)
+    return {"state": phase, "left": left if phase in ("run", "pause") else None} if phase else None
+
+
 def _vacuum_state(hass: HomeAssistant, vac: Vacuum) -> dict | None:
     st = hass.states.get(vac.entity)
     if st is None or st.state in ("unknown", "unavailable"):
@@ -650,6 +684,7 @@ def collect_states(hass: HomeAssistant, home: Home, forecast: list | None = None
         "trash": trash or {},
         **_garage_states(hass, home.garage),
         "energy": _energy_state(hass, home.energy),
+        "washer": _washer_state(hass, home.washer),
         "display": {"quiet": list(home.display.quiet) if home.display.quiet else None,
                     "lux": _float(hass.states.get(home.display.lux)) if home.display.lux else None},
     }
@@ -754,7 +789,8 @@ class HomeSync:
         self.home = build_home(self.hass, effective_zones(self.hass, opts), weather,
                                opts.get("lights"), opts.get("sensors"),
                                {"pet": opts.get("pet", "cat"), "seasons": opts.get("seasons", False),
-                                "cars": opts.get("cars"), "energy": opts.get("energy")},
+                                "cars": opts.get("cars"), "energy": opts.get("energy"),
+                                "washer": opts.get("washer")},
                                opts.get("vacuum"))
         self.home.trash = opts.get("trash", default_trash(self.hass)) or None
         disp = display_settings(self.hass, self.entry)

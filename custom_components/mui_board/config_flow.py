@@ -95,7 +95,7 @@ class MuiBoardOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return self.async_show_menu(step_id="init", menu_options=["gestures", "house", "lights", "heaters", "thermometers", "humidity",
                                                        "presence", "music", "vacuum", "cars", "energy",
-                                                       "display"])
+                                                       "washer", "display"])
 
     async def async_step_house(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         from homeassistant.helpers import area_registry as ar
@@ -324,6 +324,26 @@ class MuiBoardOptionsFlow(OptionsFlow):
             opt("battery_power", cur["battery_power"]): power,
         }
         return self.async_show_form(step_id="energy", data_schema=vol.Schema(fields))
+
+    async def async_step_washer(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The washing machine: its operation state and its time left (found by name)."""
+        from .home import default_washer
+
+        opts = self.config_entry.options
+        cur = {**default_washer(self.hass), **opts.get("washer", {})}
+
+        if user_input is not None:
+            data = {k: user_input.get(k) or "" for k in ("state", "remaining")}
+            return self.async_create_entry(data={**opts, "washer": data})
+
+        def opt(key: str, value: Any) -> vol.Optional:
+            return vol.Optional(key, default=value) if value else vol.Optional(key)
+
+        fields = {
+            opt("state", cur["state"]): EntitySelector(EntitySelectorConfig(domain=["sensor", "binary_sensor"])),
+            opt("remaining", cur["remaining"]): EntitySelector(EntitySelectorConfig(domain="sensor")),
+        }
+        return self.async_show_form(step_id="washer", data_schema=vol.Schema(fields))
 
     async def async_step_display(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Quiet hours and the light sensor the display dims with (by default the one in the

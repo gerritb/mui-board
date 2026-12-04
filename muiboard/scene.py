@@ -153,6 +153,26 @@ def _bin(d, x, y, letter: str | None = None):
         d.line([x + 3, y + 3, x + 3, y + 6], fill=0)
 
 
+_WASHER = ["#######", "#.#...#", "#######", "#.###.#", "##...##", "##...##", "##...##",
+           "#.###.#", "#.....#", "#######"]  # 7x10, the door rows 3..7
+
+
+def _washer(d, x, y, state: str, left: int | None, frame: int):
+    """The washing machine, 7 wide and 10 high at x,y, the time left (h:mm) above it.
+    state: "run" (the drum turns), "pause" (the time blinks) or "done" (the door blinks)."""
+    for dy, row in enumerate(_WASHER):
+        for dx, c in enumerate(row):
+            if c == "#":
+                d.point((x + dx, y + dy), fill=1)
+    if state == "run":
+        d.point((x + (2 if frame else 4), y + 5), fill=1)
+    elif state == "done" and frame == 0:
+        d.rectangle([x + 2, y + 4, x + 4, y + 6], fill=1)
+    if left is not None and state != "done" and not (state == "pause" and frame):
+        s = f"{left // 60}:{left % 60:02d}"
+        text(d, x + 3 - text_w(s) // 2, y - 7, s)
+
+
 _CARS = {  # 7x5 side views, "#" = lit pixel
     "sleek": ["..###..", ".#...#.", "#######", "#######", ".#...#."],
     "boxy": [".####..", ".#..#.#", "#######", "#######", ".#...#."],
@@ -334,7 +354,8 @@ def house(weather: str = "clear", night: bool = False, lit: set | frozenset = fr
           frame: int = 0, temp: str | None = None, clock: str = "", pet: str = "cat",
           people: set | frozenset = frozenset(), vacuum: tuple | None = None,
           trash: bool = False, cars: list | tuple = (), wallbox: str | None = None,
-          solar: float | None = None, battery: tuple | None = None, door: str | None = None) -> Image.Image:
+          solar: float | None = None, battery: tuple | None = None, door: str | None = None,
+          washer: tuple | None = None) -> Image.Image:
     """lit: any of "og", "eg", "wing", "garage", "sauna".
     door: the garage door: "open", "closed", "opening", "closing", or None (no door known).
     people: where someone is: "og", "eg", "wing" (a window), "door" (hallways), "sauna".
@@ -344,7 +365,9 @@ def house(weather: str = "clear", night: bool = False, lit: set | frozenset = fr
     "plugged" / "charging" for the first of them.
     solar: PV power as 0..1 of the scale (None: no panels); battery: (charge 0..1,
     "charging" / "discharging" / None) for the house battery left of the house.
-    pet: who sits on the garage roof (see PETS)."""
+    pet: who sits on the garage roof (see PETS).
+    washer: (state, minutes left or None) while the washing machine runs or is done; it
+    stands where the bin goes, and the bin wins."""
     img = Image.new("1", (W, H), 0)
     d = ImageDraw.Draw(img)
     d.line([0, GROUND, W - 1, GROUND], fill=1)
@@ -452,6 +475,8 @@ def house(weather: str = "clear", night: bool = False, lit: set | frozenset = fr
         robot(d, round(cx - ROBOT_WIGGLE + 2 * ROBOT_WIGGLE * phase), ty, frame, error, right)
     if trash:
         _bin(d, TRASH_BOX[0] + 2, 21)
+    elif washer:
+        _washer(d, TRASH_BOX[0] + 2, 21, washer[0], washer[1], frame)
     # time + temperature, quietly on the right
     if clock:
         text(d, W - text_w(clock) - 2, 18, clock)

@@ -29,6 +29,7 @@ CM4 inside. It replaces the stock firmware with Raspberry Pi OS and connects the
 | Up to two cars in the garage when they're home; a wallbox with a cable when one is plugged in, pulsing while it charges | device trackers, evcc loadpoint |
 | The garage door, open, closed or moving; a flash on the closed door while a car charges behind it | garage `cover`, evcc |
 | A bin by the shed from the evening before a pickup until noon | a waste collection calendar |
+| A washing machine in the bin's spot while it runs, with the time left; its door blinks when it's done (a bin wins the spot) | the washer's operation state and remaining time (e.g. Home Connect) |
 | A pet on the garage roof (cat, dog or fish; Easter bunny, Halloween pumpkin and Santa in season). Tap it to talk to the assistant | options |
 
 **Tap your way in**
@@ -194,6 +195,7 @@ homes need only the first page:
 | **Vacuum robot** | The robot, its current-room sensor and which area each of its rooms is |
 | **Cars and wallbox** | Up to two cars (tracker, evcc vehicle, sleek or boxy) and the wallbox sensors |
 | **Solar and house battery** | PV power and its full scale, battery charge and power |
+| **Washing machine** | Its operation state and time left (found by name) |
 | **Display** | Quiet hours and the light sensor |
 | **Gestures** | What the Board does itself for each gesture |
 

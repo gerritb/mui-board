@@ -47,6 +47,7 @@ strings = {
                                                      "vacuum": "Vacuum robot",
                                                      "cars": "Cars and wallbox",
                                                      "energy": "Solar and house battery",
+                                                     "washer": "Washing machine",
                                                      "display": "Display"}},
       "house": {
         "title": "House on the display",
@@ -126,6 +127,15 @@ strings = {
         "data": {"pv": "Solar power", "pv_max": "Full scale (all panels lit)",
                  "battery": "House battery charge", "battery_power": "House battery power"},
         "data_description": {"battery_power": "Positive while discharging, as evcc reports it."},
+      },
+      "washer": {
+        "title": "Washing machine",
+        "description": "While it runs, a washing machine stands on the lawn by the shed with the "
+                       "time left above it; when it is done its door blinks until it is emptied. "
+                       "A bin going out takes its place.",
+        "data": {"state": "Operation state", "remaining": "Time left"},
+        "data_description": {"state": "run / pause / finished; without it, it runs while there is time left.",
+                             "remaining": "A duration (h, min, s) or the time it ends."},
       },
       "display": {
         "title": "Display",

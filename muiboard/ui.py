@@ -457,6 +457,14 @@ class Ui:
             cars = [on_wb] + [c for c in cars if c is not on_wb]
         return [c.get("shape", "sleek") for c in cars], state
 
+    def washer(self) -> Optional[tuple]:
+        """(state "run" / "pause" / "done", minutes left or None) for the house picture, else None."""
+        w = self.states.get("washer") or {}
+        if w.get("state") not in ("run", "pause", "done"):
+            return None
+        left = w.get("left")
+        return w["state"], None if left is None else max(0, int(left))
+
     def garage_door(self) -> Optional[str]:
         """The garage door on the house picture: open/closed/opening/closing, None if unknown."""
         for z in self.home.get("zones", []):
@@ -616,4 +624,5 @@ class Ui:
         return scene.house(weather, bool(self.states.get("night")), self._house_lit(), frame,
                            None if t is None else f"{round(t)}°", clock, pet, self._house_people(),
                            self._house_robot(time.monotonic() if now is None else now),
-                           self.trash_due(), *self.garage(), *self.energy(), self.garage_door())
+                           self.trash_due(), *self.garage(), *self.energy(), self.garage_door(),
+                           self.washer())

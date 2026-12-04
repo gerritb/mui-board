@@ -144,3 +144,64 @@ def lamp_label(name: str, area_name: str) -> str:
     words = [w for w in re.split(r"[\s_\-]+", name.strip()) if w]
     kept = [w for w in words if _fold(w) not in room]
     return " ".join(kept) or name.strip()
+
+
+# --------------------------------------------------------------------------- washing machine
+
+_WASHER = re.compile(r"wasch|washer|washing|waschmaschine|laundry")
+_NOT_WASHER = re.compile(r"trockn|dryer|geschirr|dish|sp(u|ue)l")
+_REMAINING_RANK = ("remaining_program_time", "verbleibende_programmlaufzeit", "remaining", "verbleibend",
+                   "restzeit", "time_left", "finish", "fertig_in")
+_REMAINING = re.compile("|".join(_REMAINING_RANK))
+_OPSTATE = re.compile(r"(operation_state|betriebszustand|program_state|programmstatus|_state$|_status$)")
+RUN_STATES = {"run", "running", "in_use", "washing", "rinsing", "spinning", "programm_lauft", "laeuft"}
+PAUSE_STATES = {"pause", "paused", "actionrequired", "action_required"}
+DONE_STATES = {"finished", "finish", "end", "done", "complete", "completed", "programmende", "fertig"}
+
+
+def pick_washer(sensor_ids: list[str]) -> dict[str, str]:
+    """{"state", "remaining"} among a washing machine's sensors, guessed from their ids
+    (an estimated remaining time only if there is no other)."""
+    ids = sorted(e for e in sensor_ids if _WASHER.search(e) and not _NOT_WASHER.search(e))
+    rem = sorted((e for e in ids if _REMAINING.search(e)),
+                 key=lambda e: (next(i for i, k in enumerate(_REMAINING_RANK) if k in e),
+                                "schatz" in e or "estimat" in e, e))
+    state = [e for e in ids if _OPSTATE.search(e) and not _REMAINING.search(e)]
+    state.sort(key=lambda e: ("operation_state" not in e and "betriebszustand" not in e, e))
+    return {"state": state[0] if state else "", "remaining": rem[0] if rem else ""}
+
+
+def washer_phase(state: str | None, left: int | None) -> str | None:
+    """"run", "pause", "done" or None (off) from the operation state; without one, it runs
+    while there is time left."""
+    s = (state or "").lower()
+    if s in PAUSE_STATES:
+        return "pause"
+    if s in DONE_STATES:
+        return "done"
+    if s in RUN_STATES:
+        return "run"
+    if not s and left:
+        return "run"
+    return None
+
+
+def minutes_left(value: str | None, unit: str | None, device_class: str | None, now=None) -> int | None:
+    """A remaining-time sensor's state in whole minutes: a duration (s, min, h, d; plain
+    numbers count as minutes) or the time it ends (device class timestamp)."""
+    if value in (None, "", "unknown", "unavailable"):
+        return None
+    if device_class == "timestamp":
+        from datetime import datetime, timezone
+        try:
+            end = datetime.fromisoformat(str(value))
+        except ValueError:
+            return None
+        now = now or datetime.now(timezone.utc)
+        return max(0, round((end - now).total_seconds() / 60))
+    try:
+        v = float(value)
+    except ValueError:
+        return None
+    per = {"s": 1 / 60, "min": 1, "h": 60, "d": 1440}.get(unit or "min", 1)
+    return max(0, round(v * per))
