@@ -253,3 +253,7 @@ sudo python3 tools/gesturecheck.py           # guided gesture check
 
 Don't add commands to the display MCU or the EC beyond those in `muiboard/display.py` and
 `muiboard/ec.py`: some of theirs write the device's identity.
+
+## License
+
+MIT, see [LICENSE](LICENSE). "mui" and "mui Board" are trademarks of mui Lab; this project is not affiliated with them.

@@ -3,6 +3,7 @@ name = "muiboard"
 version = "0.1.0"
 description = "Drivers and HA integration for a mui Board Gen 2 running Raspberry Pi OS"
 requires-python = ">=3.11"
+license = "MIT"
 dependencies = ["pyserial", "pillow"]
 
 [project.optional-dependencies]
