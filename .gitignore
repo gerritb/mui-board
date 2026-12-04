@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.dtbo
+*.img
+*.img.zst
+*.wav
+.venv/
+# device backups and secrets stay outside the repo
+backup/
+.board.env
+*.egg-info/

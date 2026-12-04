@@ -1,0 +1,43 @@
+// mui Board Gen 2: I2S amp (SD_MODE on GPIO25) + ICS43432 MEMS mic on one I2S bus.
+// Uses the mainline googlevoicehat codec (same amp+mic topology, playback + capture).
+/dts-v1/;
+/plugin/;
+
+/ {
+	compatible = "brcm,bcm2711";
+
+	fragment@0 {
+		target = <&i2s>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@1 {
+		target-path = "/";
+		__overlay__ {
+			mui_codec: mui-codec {
+				#sound-dai-cells = <0>;
+				compatible = "google,voicehat";
+				sdmode-gpios = <&gpio 25 0>;
+				status = "okay";
+			};
+		};
+	};
+
+	fragment@2 {
+		target = <&sound>;
+		__overlay__ {
+			compatible = "simple-audio-card";
+			simple-audio-card,name = "muiboard";
+			simple-audio-card,format = "i2s";
+			simple-audio-card,bitclock-master = <&dailink_cpu>;
+			simple-audio-card,frame-master = <&dailink_cpu>;
+			status = "okay";
+			dailink_cpu: simple-audio-card,cpu {
+				sound-dai = <&i2s>;
+			};
+			simple-audio-card,codec {
+				sound-dai = <&mui_codec>;
+			};
+		};
+	};
+};

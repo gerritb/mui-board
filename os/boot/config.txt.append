@@ -1,0 +1,33 @@
+
+# ===== mui Board Gen 2 hardware (appended to Raspberry Pi OS config.txt) =====
+[all]
+dtparam=audio=off
+camera_auto_detect=0
+display_auto_detect=0
+
+# Serial console on GPIO14/15 @115200 (debug header, likely CN4)
+enable_uart=1
+dtoverlay=disable-bt
+
+# Touch: Wacom pen/touch, HID over I2C on i2c3 (GPIO2/3), addr 0x0a, IRQ GPIO26
+dtoverlay=i2c3,pins_2_3,baudrate=1000000
+dtoverlay=mui-wacom
+
+# Audio: I2S amp (SD_MODE GPIO25) + ICS43432 mic, mainline drivers
+dtoverlay=mui-audio
+
+# RTC: MCP7940x on bit-banged I2C (GPIO0/1)
+dtoverlay=i2c-rtc-gpio,mcp7940x,i2c_gpio_sda=0,i2c_gpio_scl=1,i2c_gpio_delay_us=2
+
+# LED-board MCU on UART5 (GPIO12/13, /dev/ttyAMA5 @921600, reset GPIO24)
+dtoverlay=uart5
+# EC MCU on UART3 (GPIO4/5, /dev/ttyAMA3)
+dtoverlay=uart3
+core_freq=250
+
+# Same boot-time GPIO states as the stock firmware (purpose of 6/11/16 not yet known)
+gpio=16=op,dh
+gpio=6=op,dh
+gpio=25=op,dh
+gpio=11=op,dl
+otg_mode=1

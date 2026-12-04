@@ -1,0 +1,37 @@
+// mui Board Gen 2 touch/pen: Wacom HID-over-I2C on i2c3 (GPIO2/3), addr 0x0a, IRQ GPIO26 (falling).
+// Use together with: dtoverlay=i2c3,pins_2_3,baudrate=1000000
+/dts-v1/;
+/plugin/;
+
+/ {
+	compatible = "brcm,bcm2711";
+
+	fragment@0 {
+		target = <&gpio>;
+		__overlay__ {
+			mui_touch_pins: mui_touch_pins {
+				brcm,pins = <26>;
+				brcm,function = <0>; /* input */
+				brcm,pull = <2>;     /* pull-up */
+			};
+		};
+	};
+
+	fragment@1 {
+		target = <&i2c3>;
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+			touch@a {
+				compatible = "hid-over-i2c";
+				reg = <0x0a>;
+				hid-descr-addr = <0x01>;
+				pinctrl-names = "default";
+				pinctrl-0 = <&mui_touch_pins>;
+				interrupt-parent = <&gpio>;
+				interrupts = <26 8>; /* IRQ_TYPE_LEVEL_LOW */
+			};
+		};
+	};
+};

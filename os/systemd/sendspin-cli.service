@@ -1,0 +1,21 @@
+[Unit]
+Description=Sendspin player (Music Assistant) on the mui Board
+After=network-online.target sound.target avahi-daemon.service
+Wants=network-online.target avahi-daemon.service
+Before=linux-voice-assistant.service
+
+[Service]
+Type=simple
+# same user as linux-voice-assistant: its control socket is mode 0600
+User=pi
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+# /run/sendspin-cli/control.sock, where LVA looks for it
+RuntimeDirectory=sendspin-cli
+RuntimeDirectoryPreserve=yes
+StateDirectory=sendspin-cli
+ExecStart=/usr/local/bin/sendspin-cli --config /etc/sendspin-cli.conf --state-dir /var/lib/sendspin-cli --control-socket /run/sendspin-cli/control.sock
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

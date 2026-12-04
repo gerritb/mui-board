@@ -1,0 +1,27 @@
+[Unit]
+Description=Linux Voice Assistant (HA voice satellite) on the mui Board
+After=network-online.target sound.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/linux-voice-assistant
+Environment=PATH=/home/pi/linux-voice-assistant/.venv/bin:/usr/bin:/bin
+Environment=CLIENT_NAME="mui Board"
+Environment=PULSE_SERVER="/run/user/1000/pulse/native"
+Environment=XDG_RUNTIME_DIR="/run/user/1000"
+Environment=PULSE_COOKIE="/home/pi/linux-voice-assistant/tmp_pulse_cookie"
+Environment=PREFERENCES_FILE="/home/pi/linux-voice-assistant/preferences.json"
+Environment=NETWORK_INTERFACE="wlan0"
+Environment=AUDIO_INPUT_DEVICE="Built-in Audio Stereo"
+Environment=AUDIO_INPUT_CHANNELS=1
+Environment=AUDIO_OUTPUT_DEVICE="pulse"
+Environment=MPV_PLAYER_DUCK_MODE="duck"
+Environment=WAKE_MODEL="okay_nabu"
+ExecStart=/home/pi/linux-voice-assistant/docker-entrypoint.sh
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
