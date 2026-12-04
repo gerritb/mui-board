@@ -126,7 +126,7 @@ Give `pi` passwordless sudo if Imager didn't (the scripts use `sudo` over ssh).
 ### 4. Get this repo
 
 ```bash
-git clone <this repo> mui-board && cd mui-board
+git clone https://github.com/gerritb/mui-board.git && cd mui-board
 python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/pytest                                 # no hardware needed
 ```
@@ -174,10 +174,14 @@ over mDNS). Run it again after every update of this repo.
 
 ### 8. The Home Assistant integration
 
-Copy `custom_components/mui_board` into your HA config folder
-(`/config/custom_components/mui_board`) and restart Home Assistant. It discovers the
-Board by itself (Settings → Devices & services → Discovered → **mui Board Panel**), or add it
-by hand with the host name and port 6056.
+**With HACS:** HACS → ⋮ → *Custom repositories* → add `https://github.com/gerritb/mui-board`
+as type *Integration*, then download **mui Board** and restart Home Assistant.
+
+**By hand:** copy `custom_components/mui_board` into your HA config folder
+(`/config/custom_components/mui_board`) and restart Home Assistant.
+
+It discovers the Board by itself (Settings → Devices & services → Discovered → **mui Board
+Panel**), or add it by hand with the host name and port 6056.
 
 Then put the **mui Board Panel** device into the area where the Board hangs. Its light sensor
 and the like are taken from that room.
