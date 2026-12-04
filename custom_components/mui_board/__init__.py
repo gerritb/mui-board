@@ -25,17 +25,21 @@ def entry_actions(entry: ConfigEntry) -> dict[str, str]:
     return dict(DEFAULT_ACTIONS) if actions is None else {g: a for g, a in actions.items() if a != "none"}
 
 
-def device_info(entry: ConfigEntry) -> dr.DeviceInfo:
+def _device_fields(entry: ConfigEntry) -> dict:
     mac = entry.unique_id or ""
-    return dr.DeviceInfo(
-        identifiers={(DOMAIN, mac)},
+    return {
+        "identifiers": {(DOMAIN, mac)},
         # A device belongs to one integration, so this is a device of its own next to the
         # voice satellite's "mui Board" (ESPHome); the shared Wi-Fi MAC links them.
-        connections={(dr.CONNECTION_NETWORK_MAC, mac)},
-        name="mui Board Panel",
-        manufacturer="mui Lab",
-        model="mui Board Gen 2 (touch, display)",
-    )
+        "connections": {(dr.CONNECTION_NETWORK_MAC, mac)},
+        "name": "mui Board Panel",
+        "manufacturer": "mui Lab",
+        "model": "mui Board Gen 2 (touch, display)",
+    }
+
+
+def device_info(entry: ConfigEntry) -> dr.DeviceInfo:
+    return dr.DeviceInfo(**_device_fields(entry))
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: MuiBoardConfigEntry) -> bool:
@@ -43,7 +47,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: MuiBoardConfigEntry) -> 
     entry.runtime_data = client
 
     _undo_shared_device(hass, entry)
-    device = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **device_info(entry))
+    device = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **_device_fields(entry))
 
     sync = HomeSync(hass, entry, client)
     sync.rebuild()
