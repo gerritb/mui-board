@@ -40,6 +40,7 @@ strings = {
       "init": {"title": "mui Board", "menu_options": {"gestures": "Gestures", "house": "House on the display",
                                                      "lights": "Lamps per room",
                                                      "heaters": "Thermostats per room",
+                                                     "appliances": "Appliance switch per room",
                                                      "thermometers": "Thermometers per room",
                                                      "humidity": "Humidity per room",
                                                      "presence": "Presence per room",
@@ -76,6 +77,12 @@ strings = {
         "description": "The heater (thermostat) of each room: tap the temperature on a room for its "
                        "target and mode. Each room starts with the first thermostat of its area; "
                        "clear a field for none.",
+      },
+      "appliances": {
+        "title": "Appliance switch per room",
+        "description": "A switch shown in the room view between the lamp and the window: tap it "
+                       "to switch it. A coffee machine (found by name, e.g. Gaggia, Jura, Kaffee) "
+                       "is drawn as one, anything else as a plug. Clear a field for none.",
       },
       "thermometers": {
         "title": "Thermometers per room",

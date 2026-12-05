@@ -205,3 +205,14 @@ def minutes_left(value: str | None, unit: str | None, device_class: str | None, 
         return None
     per = {"s": 1 / 60, "min": 1, "h": 60, "d": 1440}.get(unit or "min", 1)
     return max(0, round(v * per))
+
+
+# --------------------------------------------------------------------------- appliance switch per room
+
+_COFFEE = re.compile(r"kaffee|coffee|espresso|gaggia|jura|delonghi|de_longhi|melitta|siebtr|barista|"
+                     r"rancilio|lelit|(?<![a-z])sage_|krups|nespresso|saeco")
+
+
+def appliance_icon(name: str) -> str | None:
+    """"coffee" for a coffee machine's switch (by its name or id), else None (no guess)."""
+    return "coffee" if _COFFEE.search(_fold(name).replace(" ", "_")) else None

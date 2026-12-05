@@ -39,3 +39,11 @@ def test_minutes_left():
     now = datetime.datetime(2026, 12, 4, 15, 0, tzinfo=datetime.timezone.utc)
     assert naming.minutes_left("2026-12-04T15:30:00+00:00", None, "timestamp", now) == 30
     assert naming.minutes_left("2026-12-04T14:30:00+00:00", None, "timestamp", now) == 0
+
+
+def test_appliance_icon():
+    assert naming.appliance_icon("switch.kueche_gaggia Gaggia") == "coffee"
+    assert naming.appliance_icon("switch.kitchen_espresso") == "coffee"
+    assert naming.appliance_icon("Kaffeemaschine") == "coffee"
+    assert naming.appliance_icon("switch.living_tv_plug TV") is None
+    assert naming.appliance_icon("switch.board_message") is None

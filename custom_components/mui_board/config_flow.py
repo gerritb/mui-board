@@ -94,7 +94,7 @@ class MuiBoardOptionsFlow(OptionsFlow):
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return self.async_show_menu(step_id="init", menu_options=["gestures", "house", "lights", "heaters", "thermometers", "humidity",
-                                                       "presence", "music", "vacuum", "cars", "energy",
+                                                       "presence", "music", "appliances", "vacuum", "cars", "energy",
                                                        "washer", "display"])
 
     async def async_step_house(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -230,6 +230,10 @@ class MuiBoardOptionsFlow(OptionsFlow):
     async def async_step_music(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         return await self._room_sensor_step("music", "media", EntitySelector(EntitySelectorConfig(
             domain="media_player", multiple=True)), user_input)
+
+    async def async_step_appliances(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return await self._room_sensor_step("appliances", "appliance", EntitySelector(
+            EntitySelectorConfig(domain=["switch", "input_boolean"])), user_input)
 
     async def async_step_vacuum(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """The vacuum robot, its current-room sensor, and which area each of its rooms is.

@@ -15,7 +15,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import floor_registry as fr
 
-from .naming import (ZONES, guess_icon, guess_zone, lamp_label, match_robot_room, minutes_left, pick_washer,
+from .naming import (ZONES, appliance_icon, guess_icon, guess_zone, lamp_label, match_robot_room, minutes_left, pick_washer,
                      short_label, trash_kinds, washer_phase)
 
 _LOGGER = logging.getLogger(__name__)
@@ -38,6 +38,7 @@ class Room:
     presence: list[str] = field(default_factory=list)
     humidity: str | None = None
     media: list[str] = field(default_factory=list)
+    appliance: str | None = None  # a switch shown in the room (a coffee machine ...)
 
 
 @dataclass
@@ -128,6 +129,8 @@ class Home:
                 ids.add(r.humidity)
             ids.update(r.presence)
             ids.update(r.media)
+            if r.appliance:
+                ids.add(r.appliance)
         if self.vacuum:
             ids.update(e for e in (self.vacuum.entity, self.vacuum.room_sensor, self.vacuum.map_select) if e)
         ids |= self.garage.entity_ids | self.energy.entity_ids | self.washer.entity_ids
@@ -413,8 +416,11 @@ def auto_sensors(hass: HomeAssistant, area_id: str, heater: str | None = ...) ->
         heater = first("climate")
     temp = heater or getattr(area, "temperature_entity_id", None) or first("sensor", "temperature")
     humidity = getattr(area, "humidity_entity_id", None) or first("sensor", "humidity")
+    appliance = next((e.entity_id for e in ents if e.domain == "switch" and
+                      appliance_icon(f"{e.entity_id} {e.name or e.original_name or ''}")), None)
     return {"heater": heater or "", "temp": temp or "", "humidity": humidity or "",
-            "presence": auto_presence(hass, area_id), "media": auto_media(hass, area_id)}
+            "presence": auto_presence(hass, area_id), "media": auto_media(hass, area_id),
+            "appliance": appliance or ""}
 
 
 def room_sensors(hass: HomeAssistant, area_id: str, chosen: dict) -> dict:
@@ -460,6 +466,12 @@ def climate_model(hass: HomeAssistant, eid: str) -> dict:
             "confirm": hi > HOT_C}
 
 
+def _appliance_icon(hass: HomeAssistant, eid: str) -> str:
+    st = hass.states.get(eid)
+    name = (st.attributes.get("friendly_name") if st else None) or ""
+    return appliance_icon(f"{eid} {name}") or "plug"
+
+
 def build_home(hass: HomeAssistant, zones: dict[str, list[str]], weather: str | None,
                lights: dict[str, list[str]] | None = None,
                sensors: dict[str, dict] | None = None, look: dict | None = None,
@@ -496,6 +508,7 @@ def build_home(hass: HomeAssistant, zones: dict[str, list[str]], weather: str | 
             room.humidity = rs["humidity"] or None
             room.presence = list(rs["presence"])
             room.media = list(rs["media"])
+            room.appliance = rs.get("appliance") or None
             rooms[area_id] = room
             zone_rooms.append({
                 "id": area_id,
@@ -508,6 +521,7 @@ def build_home(hass: HomeAssistant, zones: dict[str, list[str]], weather: str | 
                 "gate": bool(room.gates),
                 "climate": climate_model(hass, room.climate) if room.climate else None,
                 "presence": bool(room.presence),
+                "appliance": {"icon": _appliance_icon(hass, room.appliance)} if room.appliance else None,
             })
         model_zones.append({"id": zid, "name": ZONE_NAMES[zid], "rooms": zone_rooms})
     look = look or {}
@@ -635,6 +649,11 @@ def _washer_state(hass: HomeAssistant, w: Washer) -> dict | None:
     return {"state": phase, "left": left if phase in ("run", "pause") else None} if phase else None
 
 
+def _on(hass: HomeAssistant, eid: str) -> bool | None:
+    st = hass.states.get(eid)
+    return None if st is None or st.state in ("unknown", "unavailable") else st.state == STATE_ON
+
+
 def _vacuum_state(hass: HomeAssistant, vac: Vacuum) -> dict | None:
     st = hass.states.get(vac.entity)
     if st is None or st.state in ("unknown", "unavailable"):
@@ -671,6 +690,7 @@ def collect_states(hass: HomeAssistant, home: Home, forecast: list | None = None
             "climate": _climate_state(hass, r.climate) if r.climate else None,
             "present": _present(hass, r.presence) if r.presence else None,
             "media": _media_state(hass, r.media) if r.media else None,
+            "appliance": _on(hass, r.appliance) if r.appliance else None,
         }
     w = hass.states.get(home.weather) if home.weather else None
     sun = hass.states.get("sun.sun")
@@ -700,6 +720,9 @@ async def room_action(hass: HomeAssistant, home: Home, area_id: str, what: str, 
         # homeassistant.turn_on/off: the chosen lamps may also be switches (smart plugs)
         await hass.services.async_call("homeassistant", "turn_off" if any_on else "turn_on",
                                        {ATTR_ENTITY_ID: room.lights}, blocking=False)
+    elif what == "appliance_toggle" and room.appliance:
+        await hass.services.async_call("homeassistant", "toggle", {ATTR_ENTITY_ID: room.appliance},
+                                       blocking=False)
     elif what == "lamp_toggle" and value in room.lights:
         await hass.services.async_call("homeassistant", "toggle", {ATTR_ENTITY_ID: value}, blocking=False)
     elif what == "lamp_brightness" and isinstance(value, dict) and value.get("id") in room.lights:
