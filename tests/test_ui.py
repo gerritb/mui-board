@@ -533,3 +533,23 @@ def test_washer_on_the_house_until_the_bin_comes():
     bin_only = scene.house(trash=True)
     assert scene.house(trash=True, washer=("run", 63)).tobytes() == bin_only.tobytes()
     assert scene.house(washer=("done", None)).tobytes() != scene.house().tobytes()
+
+
+def test_room_appliance_tap_toggles_coffee():
+    u = Ui(clock=lambda: datetime.datetime(2026, 5, 4, 8, 0))
+    u.set_home({"zones": [{"id": "eg", "name": "EG", "rooms": [
+        {"id": "kitchen", "label": "Kitchen", "icon": "pot", "light": True,
+         "appliance": {"icon": "coffee"}}]}]})
+    u.set_states({"rooms": {"kitchen": {"light": False, "appliance": False}}})
+    u.screen, u.zone, u.room = "room", "eg", "kitchen"
+    off = u.frame(0, "08:00", now=0.0)
+    x0, y0, x1, y1 = scene.ROOM_APPLIANCE_BOX
+    consumed, req = u.gesture(Gesture("tap", (x0 + x1) / 2, 20), "tap", now=1.0)
+    assert consumed and req == [{"type": "room_action", "room": "kitchen", "what": "appliance_toggle"}]
+    assert u.appliance_on("kitchen") is True  # right away, before HA reports back
+    assert u.frame(0, "08:00", now=1.0).tobytes() != off.tobytes()
+    u.set_states({"rooms": {"kitchen": {"light": False, "appliance": True}}})
+    assert "appliance" not in u.pending.get("kitchen", {})
+    # the lamp keeps its spot; without an appliance the same tap goes to the lamp
+    assert scene.room_hit(70, 20, True) == "light"
+    assert scene.room_hit(x0 + 2, 20, False) == "light"

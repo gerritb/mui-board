@@ -639,14 +639,44 @@ ROOM_ROBOT_LANE = (48, 86, 28)  # along the floor under the lamp
 ROOM_LIGHT_BOX = (48, 0, 94, 31)
 ROOM_COVER_BOX = (96, 0, 134, 31)
 ROOM_HEAT_BOX = (136, 0, 167, 31)
+ROOM_APPLIANCE_BOX = (81, 0, 100, 31)  # between lamp and window, when the room has one
+APPLIANCE_X = 84  # where it stands on the floor
 
 
-def room_hit(x: float, y: float) -> str | None:
+def room_hit(x: float, y: float, appliance: bool = False) -> str | None:
+    if appliance:
+        x0, y0, x1, y1 = ROOM_APPLIANCE_BOX
+        if x0 <= x <= x1 and y0 <= y <= y1:
+            return "appliance"
     for name, (x0, y0, x1, y1) in (("light", ROOM_LIGHT_BOX), ("cover", ROOM_COVER_BOX),
                                    ("heat", ROOM_HEAT_BOX)):
         if x0 <= x <= x1 and y0 <= y <= y1:
             return name
     return None
+
+
+_APPLIANCES = {  # front views standing on the floor, "#" = lit; "o" = lit while it is on
+    "coffee": ["#############", "#.o.........#", "#############", "#...........#", "#...#####...#",
+               "#.....#.....#", "#...........#", "#...........#", "#...#...#...#", "#...#####...#",
+               "#...........#", "#############"],
+    "plug": ["..#.#..", "..#.#..", "#######", "#ooooo#", "#ooooo#", ".#ooo#.", "..###..",
+             "...#...", "...#..."],
+}
+
+
+def _appliance(d, x, kind: str, on: bool | None, frame: int):
+    """A coffee machine (steaming while on) or a plug (filled while on), on the floor at x."""
+    rows = _APPLIANCES.get(kind, _APPLIANCES["plug"])
+    y = GROUND - len(rows)
+    for dy, row in enumerate(rows):
+        for dx, c in enumerate(row):
+            if c == "#" or (c == "o" and on):
+                d.point((x + dx, y + dy), fill=1)
+    if on and kind == "coffee":  # a drip from the spout into the cup, steam over the machine
+        d.point((x + 6, y + 6 + frame), fill=1)
+        for i, sx in enumerate((x + 4, x + 8)):
+            d.point((sx + (frame + i) % 2, y - 2), fill=1)
+            d.point((sx + (frame + i + 1) % 2, y - 4), fill=1)
 
 
 def _big_lamp(d, cx, top, on):
@@ -715,8 +745,8 @@ def room(label: str, kind_icon: str, light_on: bool | None, closed_pct: int | No
          gate: str | None = None, ask: str | None = None,
          heat: tuple | None = None, someone: bool = False,
          humidity: float | None = None, vacuum: tuple | None = None,
-         music: str | None = None) -> Image.Image:
-    """light_on None: no light in the room.
+         music: str | None = None, appliance: tuple | None = None) -> Image.Image:
+    """light_on None: no light in the room. appliance: (kind, on) of its switch (coffee, plug).
 
     side: "window" (with a shutter closed_pct % down; None = position unknown), "gate"
     (garage door in state `gate`, `ask` = confirm prompt), or None (nothing to control).
@@ -737,6 +767,8 @@ def room(label: str, kind_icon: str, light_on: bool | None, closed_pct: int | No
     text(d, 6, 21, fit(label, 40))
     if light_on is not None:
         _big_lamp(d, 70, 2, light_on)
+    if appliance:
+        _appliance(d, APPLIANCE_X, appliance[0], appliance[1], frame)
     if side == "window":
         _weather_window(d, 104, 6, 22, 19, weather, closed_pct, frame)
     elif side == "gate":

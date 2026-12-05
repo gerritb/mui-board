@@ -118,6 +118,8 @@ class Ui:
             st = self._room_state(rid)
             if "light" in p and st.get("light") == p["light"]:
                 del p["light"]
+            if "appliance" in p and st.get("appliance") == p["appliance"]:
+                del p["appliance"]
             if "cover" in p and st.get("cover") is not None and abs(st["cover"] - p["cover"]) <= 5:
                 del p["cover"]
             for eid, want in list(p.get("lamps", {}).items()):
@@ -153,6 +155,11 @@ class Ui:
         if "light" in self.pending.get(rid, {}):
             return self.pending[rid]["light"]
         return self._room_state(rid).get("light")
+
+    def appliance_on(self, rid: str) -> Optional[bool]:
+        if "appliance" in self.pending.get(rid, {}):
+            return self.pending[rid]["appliance"]
+        return self._room_state(rid).get("appliance")
 
     def lamps(self, rid: str) -> list[dict]:
         """The room's lamps with their state: [{"id", "name", "dim", "on", "b"}]."""
@@ -309,13 +316,16 @@ class Ui:
         r = self._room(self.room)
         if r is None:
             return not long, []
-        rid, what = r["id"], scene.room_hit(g.x, g.y)
+        rid, what = r["id"], scene.room_hit(g.x, g.y, bool(r.get("appliance")))
         x0, y0, x1, y1 = scene.ROOM_MUSIC_BOX
         if self.media(rid) and x0 <= g.x <= x1 and y0 <= g.y <= y1:
             if long:
                 self.screen = "media"
                 return True, []
             return True, self._media_press(rid, "play_pause", now)
+        if what == "appliance":  # tap or long press: on/off (nothing more to show)
+            self._pend(rid, "appliance", not bool(self.appliance_on(rid)), now)
+            return True, [{"type": "room_action", "room": rid, "what": "appliance_toggle"}]
         if what == "light" and r.get("light"):
             if long and r.get("lamps"):
                 self.screen, self.lamp_page = "lamps", 0
@@ -610,7 +620,9 @@ class Ui:
                 heat=(c.get("mode"), c.get("target"), bool(c.get("heating"))) if c else None,
                 someone=self.present(self.room), humidity=st.get("humidity"),
                 vacuum=self._room_robot(self.room, time.monotonic() if now is None else now),
-                music=(self.media(self.room) or {}).get("state"))
+                music=(self.media(self.room) or {}).get("state"),
+                appliance=((r["appliance"].get("icon", "plug"), self.appliance_on(self.room))
+                           if r.get("appliance") else None))
         if self.screen == "zone" and self.zone:
             z = self._zone(self.zone) or {"rooms": []}
             rooms = [(r.get("short") or r.get("label", ""), r.get("icon", "door"),
