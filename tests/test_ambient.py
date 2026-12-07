@@ -18,3 +18,11 @@ def test_brightness_follows_the_light():
     assert b(800, 38) < 30 and b(200, 38) < 20  # a grey day, lamps: clearly below the top
     assert ambient.LOWEST < b(10, 60) < b(100, 60) < 60
     assert b(0, 2) == 2  # never brighter than set
+
+
+def test_lamps_on_keep_the_display_bright():
+    b = ambient.brightness
+    assert b(43, 38) < 10  # the window sensor hardly sees the kitchen lamps
+    assert b(43, 38, lit=True) == round(38 * ambient.LIT_SHARE)
+    assert b(3000, 38, lit=True) == 38  # daylight still goes to the top
+    assert b(None, 38, lit=True) == 38

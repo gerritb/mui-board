@@ -288,8 +288,9 @@ class Service:
         return self.quiet_now() and now >= self.awake_until and self.overlay is None
 
     def brightness(self) -> int:
-        lux = (self.ui.states.get("display") or {}).get("lux")
-        b = ambient.brightness(lux, self.cfg["brightness"])
+        disp = self.ui.states.get("display") or {}
+        lux = disp.get("lux")
+        b = ambient.brightness(lux, self.cfg["brightness"], bool(disp.get("lit")))
         # small changes of the room's light don't make the display flicker
         if lux is not None and abs(b - self.screen.brightness) < 3 and ambient.LOWEST < b < self.cfg["brightness"]:
             return self.screen.brightness
@@ -305,8 +306,9 @@ class Service:
                 self.screen.set_dark(self.dark(now))
                 b = self.brightness()
                 if b != self.screen.brightness:
-                    lux = (self.ui.states.get("display") or {}).get("lux")
-                    log.info("display brightness %d%% (room %s lx, top %d%%)", b, lux, self.cfg["brightness"])
+                    disp = self.ui.states.get("display") or {}
+                    log.info("display brightness %d%% (room %s lx%s, top %d%%)", b, disp.get("lux"),
+                             ", lamps on" if disp.get("lit") else "", self.cfg["brightness"])
                 self.screen.set_brightness(b)
                 img = self.compose(now)
                 raw = img.tobytes()

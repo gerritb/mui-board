@@ -98,6 +98,7 @@ class Washer:
 class Display:
     lux: str | None = None  # the room's light sensor: the display dims with it
     quiet: tuple[str, str] | None = None  # (from, until): the display is off
+    lamps: list[str] = field(default_factory=list)  # the board's room's lamps: on = keep it bright
 
 
 @dataclass
@@ -136,6 +137,7 @@ class Home:
         ids |= self.garage.entity_ids | self.energy.entity_ids | self.washer.entity_ids
         if self.display.lux:
             ids.add(self.display.lux)
+        ids.update(self.display.lamps)
         return sorted(ids)
 
 
@@ -706,7 +708,8 @@ def collect_states(hass: HomeAssistant, home: Home, forecast: list | None = None
         "energy": _energy_state(hass, home.energy),
         "washer": _washer_state(hass, home.washer),
         "display": {"quiet": list(home.display.quiet) if home.display.quiet else None,
-                    "lux": _float(hass.states.get(home.display.lux)) if home.display.lux else None},
+                    "lux": _float(hass.states.get(home.display.lux)) if home.display.lux else None,
+                    "lit": any(_on(hass, e) for e in home.display.lamps)},
     }
 
 
@@ -817,8 +820,12 @@ class HomeSync:
                                opts.get("vacuum"))
         self.home.trash = opts.get("trash", default_trash(self.hass)) or None
         disp = display_settings(self.hass, self.entry)
+        area = board_area(self.hass, self.entry)
+        room = self.home.rooms.get(area) if area else None
+        lamps = list(room.lights) if room else (
+            [e.entity_id for e in _area_entities(self.hass, area) if e.domain == "light"] if area else [])
         self.home.display = Display(disp["lux"] or None, (disp["quiet_from"], disp["quiet_until"])
-                                    if disp["quiet_from"] and disp["quiet_until"] else None)
+                                    if disp["quiet_from"] and disp["quiet_until"] else None, lamps)
         if self._unsub_forecast is None:
             self._unsub_forecast = async_track_time_interval(
                 self.hass, self._forecast_tick, timedelta(seconds=self.FORECAST_S))
