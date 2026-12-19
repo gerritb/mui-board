@@ -246,7 +246,7 @@ class Service:
         return (f"weather={w.get('condition')} {w.get('temp')} night={st.get('night')} "
                 f"forecast={len(st.get('forecast') or [])} heaters={heaters} present={present} music={music} "
                 f"vacuum={st.get('vacuum')} trash={st.get('trash')} cars={st.get('cars')} "
-                f"wallbox={st.get('wallbox')} solar,battery={self.ui.energy()} display={st.get('display')} washer={st.get('washer')} appliances={ {r: s.get('appliance') for r, s in st.get('rooms', {}).items() if s.get('appliance') is not None} }")
+                f"wallbox={st.get('wallbox')} solar,battery={self.ui.energy()} display={st.get('display')} washer={st.get('washer')} solar_today={(st.get('energy') or {}).get('today_kwh')}kWh/{sum(1 for v in (st.get('energy') or {}).get('hours') or [] if v is not None)}h appliances={ {r: s.get('appliance') for r, s in st.get('rooms', {}).items() if s.get('appliance') is not None} }")
 
     async def set_brightness(self, b: int, feedback: bool = False) -> None:
         b = max(1, min(100, b))
