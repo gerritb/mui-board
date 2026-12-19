@@ -71,7 +71,9 @@ STATES = {
     "vacuum": {"state": "cleaning", "room": "kitchen"},
     "trash": {"rest": "2026-05-05", "gelb": "2026-05-12", "papier": "2026-05-19", "bio": "2026-05-05"},
     "cars": {"car1": True}, "wallbox": {"state": "charging", "car": "car1"},
-    "energy": {"pv": 6200, "pv_max": 10000, "battery": 64, "battery_power": -1500},
+    "energy": {"pv": 6200, "pv_max": 10000, "battery": 64, "battery_power": -1500, "today_kwh": 41.3,
+               "hours": [None] * 6 + [100, 600, 1900, 3400, 4800, 5900, 6600, 6800, 6500, 5600, 4300, 2700,
+                                      1100, 200] + [None] * 4},
 }
 TODAY = datetime.datetime(2026, 5, 4, 18, 30)  # the evening before a pickup
 
@@ -126,6 +128,8 @@ def main() -> None:
     shot("bins", u)
     u.screen = "battery"
     shot("battery", u)
+    u.screen = "solar"
+    shot("solar", u)
     leds(scene.message("Dinner is ready! Come down, there are pancakes.")).save(os.path.join(OUT, "message.png"))
     print("wrote", ", ".join(sorted(os.listdir(OUT))))
 

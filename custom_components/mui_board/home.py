@@ -677,8 +677,31 @@ def forecast_days(raw: list[dict]) -> list[dict]:
     return out
 
 
+async def solar_today(hass: HomeAssistant, eid: str) -> dict:
+    """{"hours": mean W per hour of today, "today_kwh"} from the PV power sensor's 5-minute
+    statistics (it needs a state class, as evcc's has); {} when there are none."""
+    from homeassistant.components.recorder import get_instance
+    from homeassistant.components.recorder.statistics import statistics_during_period
+    from homeassistant.util import dt as dt_util
+
+    from .energy import hourly
+
+    try:
+        rows = await get_instance(hass).async_add_executor_job(
+            statistics_during_period, hass, dt_util.start_of_local_day(), None, {eid}, "5minute",
+            None, {"mean"})
+    except Exception:  # noqa: BLE001 - no recorder, no statistics: just no bars
+        _LOGGER.warning("no statistics for %s", eid, exc_info=True)
+        return {}
+    st = hass.states.get(eid)
+    unit = (st.attributes.get("unit_of_measurement") if st else None) or "W"
+    hours, kwh = hourly(rows.get(eid, []), dt_util.get_default_time_zone(),
+                        1000.0 if unit.lower() == "kw" else 1.0)
+    return {"hours": hours, "today_kwh": kwh}
+
+
 def collect_states(hass: HomeAssistant, home: Home, forecast: list | None = None,
-                   trash: dict | None = None) -> dict[str, Any]:
+                   trash: dict | None = None, solar: dict | None = None) -> dict[str, Any]:
     rooms = {}
     for area_id, r in home.rooms.items():
         lights = [hass.states.get(e) for e in r.lights]
@@ -705,7 +728,7 @@ def collect_states(hass: HomeAssistant, home: Home, forecast: list | None = None
         "vacuum": _vacuum_state(hass, home.vacuum) if home.vacuum else None,
         "trash": trash or {},
         **_garage_states(hass, home.garage),
-        "energy": _energy_state(hass, home.energy),
+        "energy": {**_energy_state(hass, home.energy), **(solar or {})},
         "washer": _washer_state(hass, home.washer),
         "display": {"quiet": list(home.display.quiet) if home.display.quiet else None,
                     "lux": _float(hass.states.get(home.display.lux)) if home.display.lux else None,
@@ -792,6 +815,7 @@ class HomeSync:
 
     DEBOUNCE_S = 0.3
     FORECAST_S = 1800  # forecast refresh
+    SOLAR_S = 300  # today's solar bars (the recorder's 5-minute statistics)
 
     def __init__(self, hass: HomeAssistant, entry, client) -> None:
         self.hass = hass
@@ -801,7 +825,9 @@ class HomeSync:
         self._unsub_states = None
         self._unsub_later = None
         self._unsub_forecast = None
+        self._unsub_solar = None
         self.forecast: list[dict] = []
+        self.solar: dict = {}
         self.trash: dict[str, str] = {}
 
     def rebuild(self) -> None:
@@ -829,6 +855,9 @@ class HomeSync:
         if self._unsub_forecast is None:
             self._unsub_forecast = async_track_time_interval(
                 self.hass, self._forecast_tick, timedelta(seconds=self.FORECAST_S))
+        if self._unsub_solar is None:
+            self._unsub_solar = async_track_time_interval(
+                self.hass, self._solar_tick, timedelta(seconds=self.SOLAR_S))
         if self._unsub_states:
             self._unsub_states()
         self._unsub_states = async_track_state_change_event(self.hass, self.home.entity_ids, self._changed)
@@ -841,6 +870,15 @@ class HomeSync:
         await self.client.send({"type": "set_home", "home": self.home.model})
         await self.refresh_forecast()
         await self.refresh_trash()
+        await self.refresh_solar()
+        await self.push_states()
+
+    async def refresh_solar(self) -> None:
+        pv = self.home.energy.pv if self.home else None
+        self.solar = await solar_today(self.hass, pv) if pv else {}
+
+    async def _solar_tick(self, _now) -> None:
+        await self.refresh_solar()
         await self.push_states()
 
     async def refresh_trash(self) -> None:
@@ -886,7 +924,7 @@ class HomeSync:
         if self.home is not None and self.client.connected:
             await self.client.send({"type": "states",
                                     "states": collect_states(self.hass, self.home, self.forecast,
-                                                             self.trash)})
+                                                             self.trash, self.solar)})
 
     def _changed(self, _event) -> None:
         from homeassistant.helpers.event import async_call_later
@@ -906,6 +944,8 @@ class HomeSync:
     def stop(self) -> None:
         if self._unsub_forecast:
             self._unsub_forecast()
+        if self._unsub_solar:
+            self._unsub_solar()
         if self._unsub_states:
             self._unsub_states()
         if self._unsub_later:

@@ -24,8 +24,8 @@ CM4 inside. It replaces the stock firmware with Raspberry Pi OS and connects the
 | Lit windows for rooms with a light on | lights per area |
 | Figures in the windows (and the front door, the sauna) when someone is there | occupancy / presence sensors per area |
 | A robot vacuum on the lawn while it cleans (with a `!` on errors) | vacuum entity and its current-room sensor |
-| Solar panels that light up one by one with the yield | PV power sensor (e.g. evcc) |
-| The house battery with its charge and an arrow while charging or discharging; tap it for the numbers | battery sensors (e.g. evcc) |
+| Solar panels that light up one by one with the yield; tap them for the power now, today's kWh and a bar per hour | PV power sensor (e.g. evcc) and HA's statistics of it |
+| The house battery with its charge and an arrow into it while charging, out of it while discharging; tap it for the numbers | battery sensors (e.g. evcc) |
 | Up to two cars in the garage when they're home; a wallbox with a cable when one is plugged in, pulsing while it charges | device trackers, evcc loadpoint |
 | The garage door, open, closed or moving; a flash on the closed door while a car charges behind it | garage `cover`, evcc |
 | A bin by the shed from the evening before a pickup until noon | a waste collection calendar |
@@ -41,7 +41,7 @@ CM4 inside. It replaces the stock firmware with Raspberry Pi OS and connects the
 - **Lamps.** Every lamp of the room; tap switches one, long press dims it.
 - **Shutter bar**, **heating** (target −/+, off/auto/manual/boost; a sauna asks twice),
   **music** (title, volume, skip), **garage door** (asks before it moves).
-- **5-day forecast** (tap the sky), **bins** (tap the bin) and the **house battery** (tap it).
+- **5-day forecast** (tap the sky), **bins** (tap the bin), the **house battery** and the **solar roof** (tap them).
 - Swipe up goes back a step; after half a minute without touch the house comes back.
 
 **Also**
@@ -76,8 +76,10 @@ Pictures from `scripts/render_screens.py` (a made-up house), as the LEDs show th
 | **Shutter**: tap where it should stop | **Forecast**: tap the sky |
 | ![Bins](docs/screens/bins.png) | ![Message](docs/screens/message.png) |
 | **Bins** and their next pickup | **A message** sent from Home Assistant |
-| ![Battery](docs/screens/battery.png) | ![House at night](docs/screens/house-night.png) |
-| **House battery**: tap it for its charge and power | **At night** |
+| ![Battery](docs/screens/battery.png) | ![Solar](docs/screens/solar.png) |
+| **House battery**: tap it for its charge and power | **Solar**: tap the roof for today, hour by hour |
+| ![House at night](docs/screens/house-night.png) | |
+| **At night** | |
 
 ## What you need
 
