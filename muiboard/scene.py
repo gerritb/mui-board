@@ -193,6 +193,7 @@ CAR_SLOTS = (81, 89)  # x of the two cars in the garage (y 26..30); the first is
 
 TRASH_BOX = (122, 14, 135, 31)  # the bin on the house picture, a little generous
 BATTERY_BOX = (29, 12, 38, 31)  # the house battery left of the house
+SOLAR_BOX = (34, 0, 56, 13)  # the panels on the left roof slope (before the upper floor)
 
 # The pet on the garage roof is the assistant button; checked before the wing below it.
 CAT_BOX = (85, 0, 104, 12)
@@ -422,12 +423,12 @@ def house(weather: str = "clear", night: bool = False, lit: set | frozenset = fr
         rows = round(max(0.0, min(1.0, charge)) * 7)
         if rows:
             d.rectangle([bx + 1, GROUND - 1 - rows, bx + 3, GROUND - 2], fill=1)
-        if flow == "charging":  # arrow up, nudging
-            ay = by - 3 - frame
-            d.polygon([(bx + 2, ay - 2), (bx, ay), (bx + 4, ay)], fill=1)
-        elif flow == "discharging":
+        if flow == "charging":  # arrow down into the battery, nudging
             ay = by - 5 + frame
             d.polygon([(bx + 2, ay + 2), (bx, ay), (bx + 4, ay)], fill=1)
+        elif flow == "discharging":  # arrow up out of it
+            ay = by - 3 - frame
+            d.polygon([(bx + 2, ay - 2), (bx, ay), (bx + 4, ay)], fill=1)
     # wing (x 76..100): office above the garage, flat roof, the cat on top
     d.rectangle([76, 13, 100, GROUND], outline=1)
     d.line([76, 13, 102, 13], fill=1)
@@ -1080,11 +1081,46 @@ def battery_page(soc: float | None, power: float | None, idle_w: float = 50, fra
         if flow != "idle":
             p = fmt_power(power)
             big_text(img, W - 4 - big_w(p), 15, p)
-            ax = W - 10 - text_w(label)  # an arrow: up into the battery, down out of it
+            ax = W - 10 - text_w(label)  # an arrow: down into the battery, up out of it
             if flow == "charging":
-                d.polygon([(ax, 6 + frame), (ax - 3, 9 + frame), (ax + 3, 9 + frame)], fill=1)
+                d.polygon([(ax, 10 + frame), (ax - 3, 7 + frame), (ax + 3, 7 + frame)], fill=1)
             else:
-                d.polygon([(ax, 10 - frame), (ax - 3, 7 - frame), (ax + 3, 7 - frame)], fill=1)
+                d.polygon([(ax, 6 - frame), (ax - 3, 9 - frame), (ax + 3, 9 - frame)], fill=1)
+    return img
+
+
+# --------------------------------------------------------------------------- solar
+
+SOLAR_HOURS = range(5, 22)  # the bars: one per hour of the day, 5:00 to 21:00
+SOLAR_BAR_X0, SOLAR_BAR_W = 64, 6  # x of the first bar, px per hour (5 lit + a gap)
+SOLAR_BAR_TOP, SOLAR_BAR_BASE = 3, 24
+
+
+def solar_page(power: float | None, hours: list | None, today_kwh: float | None,
+               now_hour: int, frame: int = 0) -> Image.Image:
+    """What the roof makes: the power now (big), today's energy, and a bar per hour
+    (mean W; the current hour blinks on top)."""
+    img = Image.new("1", (W, H), 0)
+    d = ImageDraw.Draw(img)
+    big_text(img, 4, 4, "--" if power is None else fmt_power(power))
+    if today_kwh is not None:
+        text(d, 4, 19, f"{_t('today')} {today_kwh:.1f} KWH")
+    hours = list(hours or [])
+    vals = {h: hours[h] for h in SOLAR_HOURS if h < len(hours) and hours[h] is not None}
+    top = max([v for v in vals.values() if v > 0], default=0)
+    d.line([SOLAR_BAR_X0 - 1, SOLAR_BAR_BASE + 1, W - 2, SOLAR_BAR_BASE + 1], fill=1)
+    for i, h in enumerate(SOLAR_HOURS):
+        x = SOLAR_BAR_X0 + i * SOLAR_BAR_W
+        if h % 6 == 0:
+            text(d, x + 2 - text_w(str(h)) // 2, 27, str(h))
+        v = vals.get(h)
+        if v is None or top <= 0:
+            continue
+        n = round((SOLAR_BAR_BASE - SOLAR_BAR_TOP) * max(0.0, v) / top)
+        if h == now_hour and frame:
+            n = max(0, n - 1)
+        if n:
+            d.rectangle([x, SOLAR_BAR_BASE - n + 1, x + SOLAR_BAR_W - 2, SOLAR_BAR_BASE], fill=1)
     return img
 
 

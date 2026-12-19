@@ -553,3 +553,36 @@ def test_room_appliance_tap_toggles_coffee():
     # the lamp keeps its spot; without an appliance the same tap goes to the lamp
     assert scene.room_hit(70, 20, True) == "light"
     assert scene.room_hit(x0 + 2, 20, False) == "light"
+
+
+def test_tap_on_the_solar_roof_opens_its_page():
+    u = Ui(clock=lambda: datetime.datetime(2026, 6, 4, 13, 20))
+    u.set_home({"zones": []})
+    hours = [None] * 5 + [0, 200, 900, 1800, 2600, 3300, 3800, 4000, 3500] + [None] * 10
+    u.set_states({"energy": {"pv": 3500, "pv_max": 10000, "hours": hours, "today_kwh": 23.1}})
+    x0, y0, x1, y1 = scene.SOLAR_BOX
+    assert u.gesture(Gesture("tap", (x0 + x1) / 2, (y0 + y1) / 2), "tap", now=0) == (True, [])
+    assert u.screen == "solar"
+    a, b = u.frame(0, "13:20", now=0.0), u.frame(1, "13:20", now=0.0)
+    assert a.tobytes() != b.tobytes()  # the current hour blinks
+    u.gesture(Gesture("tap", 80, 16), "tap", now=1)
+    assert u.screen == "house"
+
+
+def test_no_solar_no_roof_page():
+    u = Ui(clock=lambda: datetime.datetime(2026, 6, 4, 13, 20))
+    u.set_home({"zones": []})
+    x0, y0, x1, y1 = scene.SOLAR_BOX
+    u.gesture(Gesture("tap", (x0 + x1) / 2, (y0 + y1) / 2), "tap", now=0)
+    assert u.screen != "solar"
+
+
+def test_battery_arrow_points_into_it_while_charging():
+    up = scene.house(battery=(0.5, "discharging"))
+    down = scene.house(battery=(0.5, "charging"))
+    px_up, px_down = up.load(), down.load()
+    bx, by = 32, 21
+    # the wide end of the triangle is away from the tip: charging wide on top (y by-5),
+    # tip below it; discharging wide at the bottom (y by-3), tip on top
+    assert px_down[bx, by - 5] and not px_down[bx, by - 3]
+    assert px_up[bx, by - 3] and not px_up[bx, by - 5]

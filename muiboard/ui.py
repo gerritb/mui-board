@@ -24,7 +24,8 @@ States: {"rooms": {area_id: {"light": bool|None, "cover": int|None (position, 10
                     "room": area_id|None} | None,
          "trash": {"rest"|"gelb"|"papier"|"bio": "YYYY-MM-DD" (next pickup)},
          "cars": {car_id: at home}, "wallbox": {"state": None|"plugged"|"charging", "car": id|None},
-         "energy": {"pv": W, "pv_max": W, "battery": % | None, "battery_power": W (+ = discharging)}}
+         "energy": {"pv": W, "pv_max": W, "battery": % | None, "battery_power": W (+ = discharging),
+                    "hours": [mean PV W per hour of today, 0..23, None = no data], "today_kwh": kWh}}
 Home model also: "cars": [{"id", "shape": "sleek"|"boxy"}], in garage order.
 """
 
@@ -91,7 +92,7 @@ ZONE_KIND = {"og": "roof", "eg": "floor", "wing": "floor", "garden": "outdoor"}
 class Ui:
     home: dict = field(default_factory=lambda: {"zones": []})
     states: dict = field(default_factory=dict)
-    screen: str = "house"  # "house", "zone", "room", "bar", "heat", "media", "lamps", "dim", "weather", "bins", "battery"
+    screen: str = "house"  # "house", "zone", "room", "bar", "heat", "media", "lamps", "dim", "weather", "bins", "battery", "solar"
     zone: Optional[str] = None
     room: Optional[str] = None
     lamp: Optional[str] = None  # the lamp on the dimmer screen
@@ -220,7 +221,7 @@ class Ui:
             self.screen = "room"
         if self.screen == "dim" and now - self.last_touch > BAR_BACK_S:
             self.screen = "lamps"
-        if self.screen in ("weather", "bins", "battery") and now - self.last_touch > WEATHER_BACK_S:
+        if self.screen in ("weather", "bins", "battery", "solar") and now - self.last_touch > WEATHER_BACK_S:
             self.go_home()
         if self.screen != "house" and now - self.last_touch > IDLE_BACK_S:
             self.go_home()
@@ -247,6 +248,10 @@ class Ui:
                 if self.trash_due() and x0 <= g.x <= x1 and y0 <= g.y <= y1:
                     self.screen = "bins"
                     return True, []
+                x0, y0, x1, y1 = scene.SOLAR_BOX
+                if self.energy()[0] is not None and x0 <= g.x <= x1 and y0 <= g.y <= y1:
+                    self.screen = "solar"
+                    return True, []
                 x0, y0, x1, y1 = scene.BATTERY_BOX
                 if self.energy()[1] is not None and x0 <= g.x <= x1 and y0 <= g.y <= y1:
                     self.screen = "battery"
@@ -260,7 +265,7 @@ class Ui:
                     self.screen, self.zone = "zone", zid
                 return True, []
             return False, []
-        if self.screen in ("weather", "bins", "battery"):
+        if self.screen in ("weather", "bins", "battery", "solar"):
             if gid in ("tap", "swipe_down", "swipe_up"):
                 self.go_home()
                 return True, []
@@ -568,6 +573,10 @@ class Ui:
         weather = scene.weather_kind(w.get("condition"))
         if self.screen == "bins":
             return scene.bins(self.bin_rows(), frame)
+        if self.screen == "solar":
+            e = self.states.get("energy") or {}
+            return scene.solar_page(e.get("pv"), e.get("hours"), e.get("today_kwh"),
+                                    self.clock().hour, frame)
         if self.screen == "battery":
             e = self.states.get("energy") or {}
             return scene.battery_page(e.get("battery"), e.get("battery_power"), BATTERY_IDLE_W, frame)
